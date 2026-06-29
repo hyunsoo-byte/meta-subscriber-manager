@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meta Budget Manager</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f9f9f8; color: #1a1a19; padding: 1.5rem; }
+h1 { font-size: 20px; font-weight: 500; margin-bottom: 0.2rem; }
+.subtitle { font-size: 13px; color: #5f5e5a; margin-bottom: 1rem; }
+.top-bar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 1rem; }
+.account-tag { display: inline-flex; align-items: center; gap: 6px; background: #e6f1fb; color: #0c447c; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 500; }
+.sync-info { font-size: 12px; color: #888780; margin-top: 4px; }
+.sync-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 7px; font-size: 13px; cursor: pointer; border: 0.5px solid #1d9e75; background: transparent; color: #0f6e56; }
+.sync-btn:hover { background: #e1f5ee; }
+.apply-outer-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 7px; font-size: 13px; cursor: pointer; border: 0.5px solid #0f6e56; background: #0f6e56; color: #fff; }
+.apply-outer-btn:hover { background: #085041; }
+.apply-outer-btn:disabled { background: #b4b2a9; border-color: #b4b2a9; cursor: not-allowed; }
+.btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; }
+.search-bar { flex: 1; min-width: 160px; padding: 6px 10px; border: 0.5px solid #b4b2a9; border-radius: 7px; font-size: 13px; background: #fff; color: #1a1a19; outline: none; }
+.search-bar:focus { border-color: #1d9e75; }
+.btn { padding: 5px 13px; border-radius: 7px; font-size: 13px; cursor: pointer; border: 0.5px solid #b4b2a9; background: transparent; color: #444441; }
+.btn:hover { background: #f1efe8; }
+.filter-row { display: flex; gap: 6px; margin-bottom: 0.75rem; flex-wrap: wrap; align-items: center; }
+.filter-btn { background: transparent; border: 0.5px solid #b4b2a9; border-radius: 6px; padding: 3px 11px; font-size: 12px; cursor: pointer; color: #5f5e5a; }
+.filter-btn.active { background: #e1f5ee; border-color: #1d9e75; color: #0f6e56; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; border-radius: 10px; overflow: hidden; border: 0.5px solid #d3d1c7; table-layout: auto; white-space: nowrap; }
+thead tr { background: #f1efe8; }
+th { padding: 6px 6px; text-align: left; font-weight: 500; font-size: 11px; color: #888780; letter-spacing: 0.03em; border-bottom: 0.5px solid #d3d1c7; white-space: nowrap; overflow: hidden; }
+td { padding: 5px 6px; border-bottom: 0.5px solid #f1efe8; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; vertical-align: middle; }
+.dot-active { background: #2ecc71; }
+.dot-paused { background: #e74c3c; }
+.swp-camp { background: #dbeeff; border-radius: 3px; padding: 1px 4px; }
+.mono { font-family: monospace; font-size: 11px; color: #888780; }
+.budget-input { width: 66px; padding: 3px 6px; border: 0.5px solid #d3d1c7; border-radius: 5px; font-size: 12px; text-align: right; background: #fff; color: #1a1a19; outline: none; }
+.budget-input:focus { border-color: #1d9e75; background: #f0fdf7; }
+.budget-input.changed { border-color: #ba7517; background: #faeeda; }
+.cur-budget { font-size: 12px; }
+.cur-cbo { color: #888780; font-size: 11px; background: #f1efe8; border-radius: 4px; padding: 1px 5px; cursor: help; }
+.col-june { text-align:right; min-width:88px; font-size:12px; color:#5f5e5a; }
+.col-mtd  { text-align:right; min-width:88px; font-size:12px; font-weight:500; }
+.col-pct  { text-align:center; min-width:68px; font-size:11px; font-weight:600; padding:3px 8px; border-radius:100px; }
+.pct-ok   { background:#d1fae5; color:#166534; }
+.pct-warn { background:#fef9c3; color:#713f12; }
+.pct-over { background:#fecaca; color:#7f1d1d; }
+.pct-na   { color:#d3d1c7; font-weight:400; font-size:11px; }
+/* changes panel */
+.changes-panel { display: none; border: 0.5px solid #1d9e75; border-radius: 10px; background: #fff; padding: 1.25rem; margin-top: 1rem; }
+.changes-panel.open { display: block; }
+.changes-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.changes-panel-title { font-size: 15px; font-weight: 500; }
+.changes-list { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 1rem; }
+.changes-list th { padding: 7px 10px; text-align: left; font-size: 11px; color: #888780; font-weight: 500; border-bottom: 0.5px solid #d3d1c7; background: #f9f9f8; }
+.changes-list td { padding: 7px 10px; border-bottom: 0.5px solid #f1efe8; vertical-align: middle; }
+.changes-list tr:last-child td { border-bottom: none; }
+.copy-box { width: 100%; font-size: 11px; font-family: monospace; border: 0.5px solid #d3d1c7; border-radius: 6px; padding: 8px; background: #f9f9f8; color: #1a1a19; resize: none; cursor: pointer; outline: none; margin-bottom: 0.75rem; }
+.panel-footer { display: flex; justify-content: space-between; align-items: center; }
+.btn-copy { padding: 6px 14px; border-radius: 7px; font-size: 13px; cursor: pointer; border: 0.5px solid #b4b2a9; background: transparent; color: #444441; }
+.btn-copy:hover { background: #f1efe8; }
+.dropdown-menu { display: none; position: absolute; top: calc(100% + 4px); left: 0; background: #fff; border: 0.5px solid #d3d1c7; border-radius: 8px; padding: 4px; min-width: 130px; z-index: 50; }
+.dropdown-wrap { position: relative; display: inline-block; outline: none; }
+.dropdown-menu.open { display: block; }
+.multi-menu { padding: 6px; }
+.multi-item { display: flex; align-items: center; gap: 7px; padding: 5px 6px; font-size: 13px; border-radius: 5px; cursor: pointer; color: #444441; user-select: none; }
+.multi-item:hover { background: #f1efe8; }
+.multi-item input[type="checkbox"] { cursor: pointer; accent-color: #0f6e56; width: 13px; height: 13px; flex-shrink: 0; }
+.dropdown-item:hover { background: #f1efe8; }
+.dropdown-item.active { background: #e1f5ee; color: #0f6e56; font-weight: 500; }
+.show-ids .col-id { display: table-cell; }
+.col-id { display: none; }
+.hide-budget .col-cur-budget { display: none; }
+.no-results { text-align: center; padding: 2rem; color: #888780; font-size: 13px; display: none; }
+
+/* Google Sheets backend */
+.jb-modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:300; align-items:center; justify-content:center; }
+.jb-modal-backdrop.open { display:flex; }
+.jb-modal { background:#fff; border-radius:12px; border:0.5px solid #d3d1c7; padding:1.5rem; width:480px; max-width:95vw; }
+.jb-modal h2 { font-size:16px; font-weight:500; margin-bottom:0.4rem; }
+.jb-modal p { font-size:12px; color:#5f5e5a; margin-bottom:1rem; line-height:1.6; }
+.jb-modal ol { font-size:12px; color:#5f5e5a; line-height:2; padding-left:1.2rem; margin-bottom:1.2rem; }
+.jb-modal code { background:#f1efe8; border-radius:3px; padding:1px 5px; font-family:monospace; font-size:11px; }
+.jb-label { font-size:11px; font-weight:500; color:#888780; margin-bottom:3px; display:block; }
+.jb-input { width:100%; padding:7px 10px; border:0.5px solid #b4b2a9; border-radius:6px; font-size:12px; font-family:monospace; background:#fff; color:#1a1a19; outline:none; margin-bottom:0.75rem; }
+.jb-input:focus { border-color:#1d9e75; }
+.jb-save { width:100%; padding:8px; border-radius:7px; font-size:13px; cursor:pointer; border:0.5px solid #0f6e56; background:#0f6e56; color:#fff; margin-top:0.25rem; }
+.jb-save:hover { background:#085041; }
+.jb-skip { background:transparent; border:none; cursor:pointer; font-size:12px; color:#888780; width:100%; margin-top:8px; text-decoration:underline; }
+.push-btn { display:inline-flex; align-items:center; gap:6px; padding:6px 13px; border-radius:7px; font-size:13px; cursor:pointer; border:0.5px solid #888780; background:transparent; color:#444441; }
+.push-btn:hover { background:#f1efe8; }
+.push-btn.synced { border-color:#1d9e75; color:#0f6e56; background:#e1f5ee; }
+.jb-status { font-size:11px; color:#888780; margin-top:4px; min-height:14px; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <h1>Meta Budget Manager</h1>
+    <p class="subtitle">Edit daily budgets inline, then apply changes via Meta</p>
+    <div class="account-tag" style="margin-top:6px">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      MyHealthTeams, Inc. &middot; Account 40979016
+    </div>
+    <p class="sync-info">140 ad sets across 81 campaigns</p>
+  </div>
+  <div class="btn-row" style="align-items:flex-start">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <button class="sync-btn" onclick="requestSync()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        Refresh &#8599;
+      </button>
+      <p class="jb-status" id="jb-status"></p>
+    <p class="sync-info" id="last-refresh-label" style="margin-top:0;font-size:11px">Last refreshed: (awaiting data)</p>
+    </div>
+    <button class="push-btn" id="push-btn" onclick="jbPush()" title="Push latest data to shared store">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+      Push to team
+    </button>
+    <button class="apply-outer-btn" id="apply-outer-btn" onclick="requestApply()" disabled>
+      Apply changes &#8599;
+    </button>
+  </div>
+</div>
+
+
+<div class="toolbar">
+  <input class="search-bar" type="text" id="search" placeholder="Search campaign, ad set, or ID&hellip;" oninput="filterTable()">
+  <button class="btn" style="font-size:12px;color:#993c1d;border-color:#993c1d" onclick="clearAllBudgets()">Clear changes</button>
+</div>
+
+<div class="filter-row">
+  <div class="dropdown-wrap" id="dropdown-wrap" tabindex="-1" onblur="handleDropdownBlur(event)">
+    <button class="filter-btn active" id="all-btn" onclick="toggleDropdown()">
+      All <span style="font-size:10px">&#9662;</span>
+    </button>
+    <div class="dropdown-menu" id="dropdown-menu">
+      <div class="dropdown-item active" onclick="setFilter('all', this)" data-filter="all">All</div>
+      <div class="dropdown-item" onclick="setFilter('swoop', this)" data-filter="swoop">Swoop</div>
+      <div class="dropdown-item" onclick="setFilter('non-swoop', this)" data-filter="non-swoop">Non-Swoop</div>
+    </div>
+  </div>
+  <div class="dropdown-wrap" id="owner-wrap" tabindex="-1" onblur="handleMultiDropdownBlur(event, 'owner-menu')">
+    <button class="filter-btn" id="owner-btn" onclick="toggleMultiDropdown(event, 'owner-menu')">
+      Owner <span style="font-size:10px">&#9662;</span>
+    </button>
+    <div class="dropdown-menu multi-menu" id="owner-menu">
+      <label class="multi-item"><input type="checkbox" value="H" onchange="updateOwnerFilter()"> H</label>
+      <label class="multi-item"><input type="checkbox" value="W" onchange="updateOwnerFilter()"> W</label>
+      <label class="multi-item"><input type="checkbox" value="B" onchange="updateOwnerFilter()"> B</label>
+    </div>
+  </div>
+  <div class="dropdown-wrap" id="condition-wrap" tabindex="-1" onblur="handleMultiDropdownBlur(event, 'condition-menu')">
+    <button class="filter-btn" id="condition-btn" onclick="toggleMultiDropdown(event, 'condition-menu')">
+      Condition <span style="font-size:10px">&#9662;</span>
+    </button>
+    <div class="dropdown-menu multi-menu" id="condition-menu" style="min-width:220px;max-height:260px;overflow-y:auto">
+      <input type="text" id="condition-search" placeholder="Search&hellip;" oninput="filterConditionList()" style="width:100%;padding:5px 8px;border:0.5px solid #d3d1c7;border-radius:5px;font-size:12px;margin-bottom:4px;outline:none">
+      <div id="condition-list"></div>
+    </div>
+  </div>
+  <div class="dropdown-wrap" id="status-wrap" tabindex="-1" onblur="handleMultiDropdownBlur(event, 'status-menu')">
+    <button class="filter-btn" id="status-btn" onclick="toggleMultiDropdown(event, 'status-menu')">
+      Status <span style="font-size:10px">&#9662;</span>
+    </button>
+    <div class="dropdown-menu multi-menu" id="status-menu">
+      <label class="multi-item"><input type="checkbox" value="ACTIVE" onchange="updateStatusFilter()"> <span class="dot dot-active" style="display:inline-block"></span> Active</label>
+      <label class="multi-item"><input type="checkbox" value="PAUSED" onchange="updateStatusFilter()"> <span class="dot dot-paused" style="display:inline-block"></span> Paused</label>
+    </div>
+  </div>
+  <div class="dropdown-wrap" id="targeting-wrap" tabindex="-1" onblur="handleMultiDropdownBlur(event, 'targeting-menu')">
+    <button class="filter-btn" id="targeting-btn" onclick="toggleMultiDropdown(event, 'targeting-menu')">
+      Targeting <span style="font-size:10px">&#9662;</span>
+    </button>
+    <div class="dropdown-menu multi-menu" id="targeting-menu">
+      <label class="multi-item"><input type="checkbox" value="broad" onchange="updateTargetingFilter()"> Broad</label>
+      <label class="multi-item"><input type="checkbox" value="member" onchange="updateTargetingFilter()"> Member LAL</label>
+      <label class="multi-item"><input type="checkbox" value="subscriber" onchange="updateTargetingFilter()"> Subscriber LAL</label>
+      <label class="multi-item"><input type="checkbox" value="180d" onchange="updateTargetingFilter()"> 180D LAL</label>
+      <label class="multi-item"><input type="checkbox" value="comorbidities" onchange="updateTargetingFilter()"> Comorbidities LAL</label>
+      <label class="multi-item"><input type="checkbox" value="treatment" onchange="updateTargetingFilter()"> Treatment</label>
+    </div>
+  </div>
+  <button class="filter-btn active" id="sort-az-btn" onclick="toggleSort(this)" style="margin-left:auto;background:#e1f5ee;border-color:#1d9e75;color:#0f6e56">A&ndash;Z &#10003;</button>
+  <button class="filter-btn" id="ids-btn" onclick="toggleIds(this)">Show IDs</button>
+  <button class="filter-btn" id="budget-btn" onclick="toggleBudget(this)">Hide budget</button>
+</div>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th style="width:28px">#</th>
+      <th style="width:20px">Status</th>
+      <th style="width:44px">Owner</th>
+      <th style="width:130px">Condition</th>
+      <th>Campaign</th>
+      <th>Ad Set</th>
+      <th>Off-Site CAC <span style="font-weight:400;color:#b4b2a9;font-size:10px">(7d avg)</span></th>
+      <th class="col-id">Campaign ID</th>
+      <th class="col-id">Ad Set ID</th>
+      <th style="text-align:left" class="col-cur-budget">Current budget</th>
+      <th style="text-align:right">June budget</th>
+      <th style="text-align:right">MTD spend</th>
+      <th style="text-align:center">Spend %</th>
+      <th style="text-align:left">New budget</th>
+    </tr>
+  </thead>
+  <tbody id="table-body"></tbody>
+</table>
+</div>
+<div class="no-results" id="no-results">No matching ad sets found.</div>
+
+<div class="changes-panel" id="changes-panel">
+  <div class="changes-panel-header">
+    <span class="changes-panel-title">Pending budget changes</span>
+    <button class="btn-copy" onclick="closePanel()">&#10005; Dismiss</button>
+  </div>
+  <table class="changes-list">
+    <thead><tr><th>Ad set</th><th>Campaign</th><th style="text-align:right">Current</th><th style="text-align:right">New</th><th style="text-align:right">&Delta;</th></tr></thead>
+    <tbody id="changes-body"></tbody>
+  </table>
+  <p style="font-size:11px;color:#888780;margin-bottom:4px">Copy this and paste into the chat &mdash; I'll apply the changes to Meta:</p>
+  <textarea id="changes-text" class="copy-box" readonly rows="4" onclick="this.select()"></textarea>
+  <p id="send-status" style="font-size:12px;min-height:16px"></p>
+  <div class="panel-footer">
+    <button class="btn-copy" id="copy-btn" onclick="copyChanges()">Copy to clipboard</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn-copy" onclick="closePanel()">Cancel</button>
+      <button class="apply-outer-btn" onclick="trySend()">Send to Claude &#8599;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CAMP_BUDGETS = {};
+
+const CAMP_MTD = {};
+
+const COST_PER_RESULT = {};
+
+function shortCampName(name) {
+  const parts = name.split('_');
+  if (parts.length < 7) return name;
+  // Format: prefix...tra-type (e.g. cah_...no-tra or cah_...swp)
+  return parts[0] + '_...' + parts[6];
+}
+
+// Campaigns currently paused &mdash; ad sets under these show as paused regardless of adset status
+const PAUSED_CAMPAIGNS = new Set([]);
+
+function effectiveStatus(adset) {
+  if (adset.status === 'PAUSED') return 'PAUSED';
+  if (PAUSED_CAMPAIGNS.has(adset.campId)) return 'PAUSED';
+  return 'ACTIVE';
+}
+const JUNE_BUDGETS = {};
+var COND_MTD = {};
+
+function fmtSpend(v) { return v != null ? '$' + Math.round(v).toLocaleString() : ''; }
+
+function pctClass(pct) {
+  if (pct == null) return 'pct-na';
+  if (pct <= 0.8)  return 'pct-ok';
+  if (pct <= 1.0)  return 'pct-warn';
+  return 'pct-over';
+}
+
+
+const CONDITION_MAP = {};
+
+function getConditionOwner(campName) {
+  const prefix = campName.split('_acq_')[0];
+  return CONDITION_MAP[prefix] || { condition: '', owner: '' };
+}
+
+const adsets = [];
+
+const newBudgets = {};
+const newCampBudgets = {}; // keyed by campId for CBO campaigns
+let activeFilter = 'all';
+let sortAZ = true;
+let showIds = false;
+let budgetHidden = false;
+
+function toggleBudget(btn) {
+  budgetHidden = !budgetHidden;
+  document.querySelector('table').classList.toggle('hide-budget', budgetHidden);
+  btn.textContent = budgetHidden ? 'Show budget' : 'Hide budget';
+  btn.style.background = budgetHidden ? '#e1f5ee' : '';
+  btn.style.borderColor = budgetHidden ? '#1d9e75' : '';
+  btn.style.color = budgetHidden ? '#0f6e56' : '';
+}
+let selectedOwners = new Set();
+let selectedConditions = new Set();
+let selectedStatuses = new Set();
+let selectedTargeting = new Set();
+
+function updateStatusFilter() {
+  const checks = document.querySelectorAll('#status-menu input[type="checkbox"]');
+  selectedStatuses = new Set([...checks].filter(c => c.checked).map(c => c.value));
+  const btn = document.getElementById('status-btn');
+  if (selectedStatuses.size === 0) {
+    btn.innerHTML = 'Status <span style="font-size:10px">&#9662;</span>';
+    btn.classList.remove('active'); btn.style.cssText = '';
+  } else {
+    const labels = [...selectedStatuses].map(s => s === 'ACTIVE' ? 'Active' : 'Paused').join(', ');
+    btn.innerHTML = 'Status: ' + labels + ' <span style="font-size:10px">&#9662;</span>';
+    btn.classList.add('active');
+    btn.style.background = '#e1f5ee'; btn.style.borderColor = '#1d9e75'; btn.style.color = '#0f6e56';
+  }
+  filterTable();
+}
+
+function updateTargetingFilter() {
+  const checks = document.querySelectorAll('#targeting-menu input[type="checkbox"]');
+  selectedTargeting = new Set([...checks].filter(c => c.checked).map(c => c.value));
+  const btn = document.getElementById('targeting-btn');
+  if (selectedTargeting.size === 0) {
+    btn.innerHTML = 'Targeting <span style="font-size:10px">&#9662;</span>';
+    btn.classList.remove('active'); btn.style.cssText = '';
+  } else {
+    const labelMap = { broad:'Broad', member:'Member LAL', subscriber:'Subscriber LAL', '180d':'180D LAL', comorbidities:'Comorbidities LAL', treatment:'Treatment' };
+    const label = selectedTargeting.size === 1 ? labelMap[[...selectedTargeting][0]] : selectedTargeting.size + ' selected';
+    btn.innerHTML = 'Targeting: ' + label + ' <span style="font-size:10px">&#9662;</span>';
+    btn.classList.add('active');
+    btn.style.background = '#e1f5ee'; btn.style.borderColor = '#1d9e75'; btn.style.color = '#0f6e56';
+  }
+  filterTable();
+}
+
+function toggleMultiDropdown(e, menuId) {
+  e.stopPropagation();
+  document.querySelectorAll('.dropdown-menu').forEach(m => {
+    if (m.id !== menuId) m.classList.remove('open');
+  });
+  document.getElementById(menuId).classList.toggle('open');
+}
+
+function handleMultiDropdownBlur(e, menuId) {
+  const wrap = e.currentTarget;
+  if (!wrap.contains(e.relatedTarget)) {
+    document.getElementById(menuId).classList.remove('open');
+  }
+}
+
+function updateOwnerFilter() {
+  const checks = document.querySelectorAll('#owner-menu input[type="checkbox"]');
+  selectedOwners = new Set([...checks].filter(c => c.checked).map(c => c.value));
+  const btn = document.getElementById('owner-btn');
+  if (selectedOwners.size === 0) {
+    btn.innerHTML = 'Owner <span style="font-size:10px">&#9662;</span>';
+    btn.classList.remove('active');
+    btn.style.cssText = '';
+  } else {
+    btn.innerHTML = 'Owner: ' + [...selectedOwners].join(', ') + ' <span style="font-size:10px">&#9662;</span>';
+    btn.classList.add('active');
+    btn.style.background = '#e1f5ee';
+    btn.style.borderColor = '#1d9e75';
+    btn.style.color = '#0f6e56';
+  }
+  filterTable();
+}
+
+function updateConditionFilter() {
+  const checks = document.querySelectorAll('#condition-list input[type="checkbox"]');
+  selectedConditions = new Set([...checks].filter(c => c.checked).map(c => c.value));
+  const btn = document.getElementById('condition-btn');
+  if (selectedConditions.size === 0) {
+    btn.innerHTML = 'Condition <span style="font-size:10px">&#9662;</span>';
+    btn.classList.remove('active');
+    btn.style.cssText = '';
+  } else {
+    const label = selectedConditions.size === 1 ? [...selectedConditions][0] : selectedConditions.size + ' selected';
+    btn.innerHTML = 'Condition: ' + label + ' <span style="font-size:10px">&#9662;</span>';
+    btn.classList.add('active');
+    btn.style.background = '#e1f5ee';
+    btn.style.borderColor = '#1d9e75';
+    btn.style.color = '#0f6e56';
+  }
+  filterTable();
+}
+
+function filterConditionList() {
+  const q = document.getElementById('condition-search').value.toLowerCase();
+  document.querySelectorAll('#condition-list .multi-item').forEach(item => {
+    item.style.display = item.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function buildConditionList() {
+  const conditions = [...new Set(Object.values(CONDITION_MAP).map(v => v.condition).filter(Boolean))].sort();
+  const list = document.getElementById('condition-list');
+  list.innerHTML = conditions.map(c =>
+    `<label class="multi-item"><input type="checkbox" value="${c}" onchange="updateConditionFilter()"> ${c}</label>`
+  ).join('');
+}
+
+function toggleIds(btn) {
+  showIds = !showIds;
+  document.querySelector('table').classList.toggle('show-ids', showIds);
+  btn.textContent = showIds ? 'Hide IDs' : 'Show IDs';
+  btn.style.background = showIds ? '#e1f5ee' : '';
+  btn.style.borderColor = showIds ? '#1d9e75' : '';
+  btn.style.color = showIds ? '#0f6e56' : '';
+}
+
+function toggleSort(btn) {
+  sortAZ = !sortAZ;
+  btn.textContent = sortAZ ? 'A\u2013Z \u2713' : 'A\u2013Z \u2195';
+  btn.style.background = sortAZ ? '#e1f5ee' : '';
+  btn.style.borderColor = sortAZ ? '#1d9e75' : '';
+  btn.style.color = sortAZ ? '#0f6e56' : '';
+  filterTable();
+}
+
+function onBudgetChange(idx) {
+  const inp = document.getElementById('input-' + idx);
+  const raw = inp.value.trim();
+  if (raw === '' || isNaN(Number(raw)) || Number(raw) <= 0) {
+    delete newBudgets[idx]; inp.classList.remove('changed');
+  } else {
+    const val = Math.round(Number(raw));
+    const cur = adsets[idx].dailyBudget;
+    if (cur !== null && val === cur) { delete newBudgets[idx]; inp.classList.remove('changed'); }
+    else { newBudgets[idx] = val; inp.classList.add('changed'); }
+  }
+  updateStats();
+}
+
+function onCampBudgetChange(campId) {
+  const inp = document.getElementById('camp-input-' + campId);
+  const raw = inp.value.trim();
+  if (raw === '' || isNaN(Number(raw)) || Number(raw) <= 0) {
+    delete newCampBudgets[campId];
+    inp.classList.remove('changed');
+  } else {
+    newCampBudgets[campId] = Math.round(Number(raw));
+    inp.classList.add('changed');
+  }
+  updateStats();
+}
+
+function updateStats() {
+  const count = Object.keys(newBudgets).length + Object.keys(newCampBudgets).length;
+  document.getElementById('apply-outer-btn').disabled = count === 0;
+}
+
+function renderTable(indices) {
+  const tbody = document.getElementById('table-body');
+  const noRes = document.getElementById('no-results');
+  if (!indices.length) { tbody.innerHTML = ''; noRes.style.display = 'block'; return; }
+  noRes.style.display = 'none';
+
+  // Calculate rowspans: group consecutive rows sharing the same condition
+  const rowspans = new Array(indices.length).fill(0);
+  let gi = 0;
+  while (gi < indices.length) {
+    const cond = getConditionOwner(adsets[indices[gi]].campName).condition;
+    let gj = gi + 1;
+    while (gj < indices.length && getConditionOwner(adsets[indices[gj]].campName).condition === cond) gj++;
+    rowspans[gi] = gj - gi; // first row of group gets rowspan
+    for (let k = gi + 1; k < gj; k++) rowspans[k] = -1; // -1 = skip this cell
+    gi = gj;
+  }
+
+  // Calculate budget rowspans: group consecutive CBO rows (dailyBudget===null) with same campId
+  const budgetRowspans = new Array(indices.length).fill(1);
+  let bi = 0;
+  while (bi < indices.length) {
+    const r = adsets[indices[bi]];
+    if (r.dailyBudget === null) {
+      const campId = r.campId;
+      let bj = bi + 1;
+      while (bj < indices.length && adsets[indices[bj]].campId === campId && adsets[indices[bj]].dailyBudget === null) bj++;
+      if (bj > bi + 1) {
+        budgetRowspans[bi] = bj - bi;
+        for (let k = bi + 1; k < bj; k++) budgetRowspans[k] = 0;
+      }
+      bi = bj;
+    } else {
+      bi++;
+    }
+  }
+
+  tbody.innerHTML = indices.map((idx, i) => {
+    const r = adsets[idx];
+    const isCBO = r.dailyBudget === null;
+    const campBudget = CAMP_BUDGETS[r.campId];
+    let curHtml;
+    if (!isCBO) {
+      curHtml = `<span class="cur-budget">$${Number(r.dailyBudget).toLocaleString()} <span style="font-size:10px;color:#888780">Ad Set</span></span>`;
+    } else if (campBudget !== undefined) {
+      curHtml = `<span class="cur-budget">$${Number(campBudget).toLocaleString()} <span style="font-size:10px;color:#888780">Campaign</span></span>`;
+    } else {
+      curHtml = `<span class="cur-cbo" title="ABO &mdash; budget set per ad set">&mdash;</span>`;
+    }
+    const inputVal = isCBO ? (newCampBudgets[r.campId] ?? '') : (newBudgets[idx] ?? '');
+    const inputCls = (isCBO ? newCampBudgets[r.campId] : newBudgets[idx]) !== undefined ? 'budget-input changed' : 'budget-input';
+    const inputId = isCBO ? `camp-input-${r.campId}` : `input-${idx}`;
+    const oninputHandler = isCBO ? `onCampBudgetChange('${r.campId}')` : `onBudgetChange(${idx})`;
+    const brs = budgetRowspans[i];
+    const brsAttr = brs > 1 ? ' rowspan="' + brs + '"' : '';
+
+    // June Budget / MTD / Spend % cells (condition-level, first row of group only)
+    let extraCells = '';
+    if (rowspans[i] > 0) {
+      const prefix = r.campName.split('_acq_')[0];
+      const condObj = CONDITION_MAP[prefix];
+      const cname = condObj ? condObj.condition.toLowerCase() : '';
+      const juneBudget = JUNE_BUDGETS[cname] || null;
+      const mtd = COND_MTD[cname] || 0;
+      const pct = juneBudget ? mtd / juneBudget : null;
+      const pctLabel = pct != null ? Math.round(pct * 100) + '%' : '\u2014';
+      const pctCls = pctClass(pct);
+      const rs = rowspans[i];
+      const juneHtml = juneBudget ? '$' + Math.round(juneBudget).toLocaleString() : '<span class="pct-na">\u2014</span>';
+      const mtdHtml = mtd > 0 ? fmtSpend(mtd) : '<span class="pct-na">\u2014</span>';
+      extraCells =
+        '<td class="col-june" rowspan="' + rs + '">' + juneHtml + '</td>' +
+        '<td class="col-mtd" rowspan="' + rs + '">' + mtdHtml + '</td>' +
+        '<td class="col-pct ' + pctCls + '" rowspan="' + rs + '">' + pctLabel + '</td>';
+    }
+
+    const budgetCells = brs === 0 ? '' :
+      `<td${brsAttr} class="col-cur-budget" style="text-align:left;vertical-align:middle">${curHtml}</td>` +
+      extraCells +
+      `<td${brsAttr} style="text-align:left;vertical-align:middle"><input class="${inputCls}" type="number" id="${inputId}" min="1" step="1" value="${inputVal}" oninput="${oninputHandler}"></td>`;
+    const { condition, owner } = getConditionOwner(r.campName);
+    const effStatus = effectiveStatus(r);
+    const dotHtml = `<span class="dot ${effStatus === 'ACTIVE' ? 'dot-active' : 'dot-paused'}"></span>`;
+    const isSwoop = r.campName.includes('_swp_');
+    const displayCampName = shortCampName(r.campName);
+    const campHtml = isSwoop
+      ? `<span class="swp-camp" style="font-family:monospace;font-size:11px">${displayCampName}</span>`
+      : `<span style="font-family:monospace;font-size:11px;color:#5f5e5a">${displayCampName}</span>`;
+    const cpr = COST_PER_RESULT[r.adsetId];
+    const cprHtml = cpr != null ? `$${cpr.toFixed(2)}` : `<span style="color:#b4b2a9">&mdash;</span>`;
+    const isGroupStart = rowspans[i] > 0;
+    const groupBorder = isGroupStart && i > 0 ? 'border-top:1.5px solid #d3d1c7;' : '';
+    const condOwnerCells = isGroupStart
+      ? `<td rowspan="${rowspans[i]}" style="font-weight:600;font-size:12px;vertical-align:middle;border-right:0.5px solid #f1efe8;background:#fafaf8;${groupBorder}">${owner}</td>
+         <td rowspan="${rowspans[i]}" style="vertical-align:middle;background:#fafaf8;${groupBorder}">${condition}</td>`
+      : '';
+    return `<tr style="${groupBorder}">
+      <td style="color:#b4b2a9;font-size:11px">${i+1}</td>
+      <td style="text-align:center">${dotHtml}</td>
+      ${condOwnerCells}
+      <td>${campHtml}</td>
+      <td>${r.adsetName}</td>
+      <td>${cprHtml}</td>
+      <td class="col-id"><span class="mono">${r.campId}</span></td>
+      <td class="col-id"><span class="mono">${r.adsetId}</span></td>
+      ${budgetCells}
+    </tr>`;
+  }).join('');
+}
+
+function getFilteredIndices() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const indices = adsets.map((_, i) => i).filter(i => {
+    const r = adsets[i];
+    const mQ = !q || r.campName.includes(q) || r.campId.includes(q) || r.adsetName.toLowerCase().includes(q) || r.adsetId.includes(q);
+    let mF = true;
+    if (activeFilter === 'swoop') mF = r.campName.includes('_swp_');
+    else if (activeFilter === 'non-swoop') mF = !r.campName.includes('_swp_');
+    else if (activeFilter === 'changed') mF = newBudgets[i] !== undefined;
+
+    // Status filter
+    if (selectedStatuses.size > 0 && !selectedStatuses.has(effectiveStatus(r))) return false;
+
+    // Targeting filter
+    if (selectedTargeting.size > 0) {
+      const n = r.adsetName;
+      const nl = n.toLowerCase();
+      const matchesTargeting = (selectedTargeting.has('broad') && nl.includes('broad')) ||
+        (selectedTargeting.has('member') && nl.includes('mem')) ||
+        (selectedTargeting.has('subscriber') && nl.includes('sub')) ||
+        (selectedTargeting.has('180d') && n.includes('180')) ||
+        (selectedTargeting.has('comorbidities') && n.includes('CM')) ||
+        (selectedTargeting.has('treatment') && nl.includes('treatment'));
+      if (!matchesTargeting) return false;
+    }
+    if (selectedOwners.size > 0) {
+      const { owner } = getConditionOwner(r.campName);
+      if (!selectedOwners.has(owner)) return false;
+    }
+    if (selectedConditions.size > 0) {
+      const { condition } = getConditionOwner(r.campName);
+      if (!selectedConditions.has(condition)) return false;
+    }
+    return mQ && mF;
+  });
+  if (sortAZ) indices.sort((a, b) => {
+    const ca = getConditionOwner(adsets[a].campName).condition;
+    const cb = getConditionOwner(adsets[b].campName).condition;
+    return ca.localeCompare(cb);
+  });
+
+  // Always keep ppd_ rows at the bottom
+  const ppd = indices.filter(i => adsets[i].campName.startsWith('ppd_'));
+  const rest = indices.filter(i => !adsets[i].campName.startsWith('ppd_'));
+  return [...rest, ...ppd];
+}
+
+function filterTable() { renderTable(getFilteredIndices()); }
+
+function toggleDropdown() {
+  const menu = document.getElementById('dropdown-menu');
+  const isOpen = menu.classList.contains('open');
+  document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open'));
+  if (!isOpen) { menu.classList.add('open'); document.getElementById('dropdown-wrap').focus(); }
+}
+
+function handleDropdownBlur(e) {
+  if (!document.getElementById('dropdown-wrap').contains(e.relatedTarget)) {
+    document.getElementById('dropdown-menu').classList.remove('open');
+  }
+}
+
+function setFilter(key, el) {
+  activeFilter = key;
+  document.getElementById('dropdown-menu').classList.remove('open');
+
+  const isDropdownItem = el && el.classList.contains('dropdown-item');
+  const isRegularBtn = el && el.classList.contains('filter-btn') && !isDropdownItem;
+
+  // Clear active from all regular filter buttons (not dropdown items)
+  document.querySelectorAll('.filter-row .filter-btn:not(#all-btn):not(#sort-az-btn):not(#ids-btn):not(#budget-btn):not(#owner-btn):not(#condition-btn):not(#status-btn):not(#targeting-btn)').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.dropdown-item').forEach(b => b.classList.remove('active'));
+
+  if (isDropdownItem) {
+    el.classList.add('active');
+    const allBtn = document.getElementById('all-btn');
+    const label = key === 'all' ? 'All' : key === 'swoop' ? 'Swoop' : 'Non-Swoop';
+    allBtn.innerHTML = label + ' <span style="font-size:10px">&#9662;</span>';
+    allBtn.classList.toggle('active', key === 'all');
+    if (key !== 'all') allBtn.classList.add('active');
+  } else if (isRegularBtn) {
+    el.classList.add('active');
+    // Reset dropdown label to All
+    document.getElementById('all-btn').innerHTML = 'All <span style="font-size:10px">&#9662;</span>';
+    document.getElementById('all-btn').classList.remove('active');
+    document.querySelector('.dropdown-item[data-filter="all"]').classList.add('active');
+  }
+
+  filterTable();
+}
+
+function clearAllBudgets() {
+  Object.keys(newBudgets).forEach(k => delete newBudgets[k]);
+  Object.keys(newCampBudgets).forEach(k => delete newCampBudgets[k]);
+  filterTable();
+  updateStats();
+}
+
+function updateRefreshLabel() {
+  const now = new Date();
+  const label = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) +
+    ' at ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  document.getElementById('last-refresh-label').textContent = 'Last refreshed: ' + label;
+  try { window.storage.set('meta_last_refresh', label); } catch(e) {}
+}
+
+async function loadRefreshLabel() {
+  try {
+    const r = await window.storage.get('meta_last_refresh');
+    if (r) document.getElementById('last-refresh-label').textContent = 'Last refreshed: ' + r.value;
+  } catch(e) {}
+}
+
+function requestSync() {
+  const today = new Date();
+  const sevenDaysAgo = new Date(today); sevenDaysAgo.setDate(today.getDate() - 7);
+  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+  const fmt = d => d.toISOString().slice(0, 10);
+  const msg = `Please refresh my Meta off-site budget manager dashboard (account 40979016) with the following:\n\n1. OFF-SITE CAC: Fetch cost_per_result for all ad sets in _subx_ campaigns for the previous 7 days (${fmt(sevenDaysAgo)} to ${fmt(yesterday)}). Update the COST_PER_RESULT map.\n\n2. CURRENT BUDGETS: Fetch the real-time daily_budget for all _subx_ campaigns (campaign level) and all their ad sets (ad set level). Update the CAMP_BUDGETS map and adsets dailyBudget values.\n\n3. Update the "Last refreshed" timestamp to now.`;
+  try {
+    sendPrompt(msg);
+    updateRefreshLabel();
+  } catch(e) {
+    document.getElementById('changes-text').value = msg;
+    document.getElementById('changes-panel').classList.add('open');
+    document.getElementById('changes-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function getChanges() {
+  const changes = [];
+  for (const [idx, newVal] of Object.entries(newBudgets)) {
+    const r = adsets[Number(idx)];
+    changes.push({ type: 'adset', adsetId: r.adsetId, adsetName: r.adsetName, campName: r.campName, campId: r.campId, currentBudget: r.dailyBudget, newDailyBudget: newVal });
+  }
+  for (const [campId, newVal] of Object.entries(newCampBudgets)) {
+    const r = adsets.find(a => a.campId === campId);
+    if (r) changes.push({ type: 'campaign', campId, campName: r.campName, adsetName: '(campaign budget)', currentBudget: null, newDailyBudget: newVal });
+  }
+  return changes;
+}
+
+function requestApply() {
+  const changes = getChanges();
+  if (!changes.length) return;
+
+  const tbody = document.getElementById('changes-body');
+  tbody.innerHTML = changes.map(c => {
+    const cur = c.currentBudget;
+    const delta = cur !== null ? c.newDailyBudget - cur : null;
+    let deltaHtml = '&mdash;';
+    if (delta !== null) {
+      if (delta > 0) deltaHtml = `<span style="color:#3b6d11">+$${delta.toLocaleString()}</span>`;
+      else if (delta < 0) deltaHtml = `<span style="color:#993c1d">-$${Math.abs(delta).toLocaleString()}</span>`;
+    }
+    return `<tr>
+      <td>${c.adsetName}</td>
+      <td style="font-family:monospace;font-size:11px;color:#5f5e5a">${c.campName}</td>
+      <td style="text-align:right">${cur !== null ? '$'+cur.toLocaleString() : '&mdash;'}</td>
+      <td style="text-align:right"><strong>$${c.newDailyBudget.toLocaleString()}</strong></td>
+      <td style="text-align:right">${deltaHtml}</td>
+    </tr>`;
+  }).join('');
+
+  const summaryText = "Please apply these daily budget changes to Meta (account 40979016):\n\n" +
+    changes.map(c => c.type === 'campaign'
+      ? `- ${c.campName} (campaign budget) (ID: ${c.campId}): $${c.currentBudget ?? 'CBO'} \u2192 $${c.newDailyBudget}/day`
+      : `- ${c.adsetName} (ID: ${c.adsetId}): $${c.currentBudget ?? 'CBO'} \u2192 $${c.newDailyBudget}/day`
+    ).join('\n');
+  document.getElementById('changes-text').value = summaryText;
+
+  document.getElementById('changes-panel').classList.add('open');
+  document.getElementById('changes-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function trySend() {
+  const changes = getChanges();
+  const msg = "Please apply these daily budget changes to Meta (account 40979016):\n\n" +
+    changes.map(c => c.type === 'campaign'
+      ? `- ${c.campName} (campaign budget) (ID: ${c.campId}): $${c.currentBudget ?? 'CBO'} \u2192 $${c.newDailyBudget}/day`
+      : `- ${c.adsetName} (ID: ${c.adsetId}): $${c.currentBudget ?? 'CBO'} \u2192 $${c.newDailyBudget}/day`
+    ).join('\n');
+  try {
+    sendPrompt(msg);
+    closePanel();
+  } catch(e) {
+    document.getElementById('send-status').textContent = 'Auto-send failed \u2014 please use Copy to clipboard instead.';
+    document.getElementById('send-status').style.color = '#993c1d';
+  }
+}
+
+function closePanel() {
+  document.getElementById('changes-panel').classList.remove('open');
+}
+
+function copyChanges() {
+  const ta = document.getElementById('changes-text');
+  ta.select();
+  navigator.clipboard.writeText(ta.value).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy to clipboard', 1500);
+  });
+}
+
+// &#9472;&#9472; Google Sheets Backend &#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;
+const GS_URL_STORE  = 'gs_script_url';
+const GS_SKIP_STORE = 'gs_skipped';
+
+function gsUrl() {
+  try { return localStorage.getItem(GS_URL_STORE); } catch(e) { return null; }
+}
+
+function jbSaveConfig() {
+  const url = document.getElementById('jb-key-input').value.trim();
+  if (!url || !url.includes('script.google.com')) {
+    alert('Please paste a valid Apps Script Web App URL.'); return;
+  }
+  try {
+    localStorage.setItem(GS_URL_STORE, url);
+    localStorage.removeItem(GS_SKIP_STORE);
+  } catch(e) {}
+  document.getElementById('jb-backdrop').classList.remove('open');
+  jbLoad();
+}
+
+function jbSkip() {
+  try { localStorage.setItem(GS_SKIP_STORE, '1'); } catch(e) {}
+  document.getElementById('jb-backdrop').classList.remove('open');
+  setStatus('Running in local-only mode \u2014 data not shared with team.');
+}
+
+function setStatus(msg, ok) {
+  const el = document.getElementById('jb-status');
+  if (el) { el.textContent = msg; el.style.color = ok ? '#0f6e56' : '#888780'; }
+}
+
+async function jbLoad() {
+  const url = gsUrl();
+  if (!url) return;
+  setStatus('Loading shared data&hellip;');
+  try {
+    const res = await fetch(url);
+    if (!res.ok) { setStatus('Could not load shared data \u2014 check your Apps Script URL.'); return; }
+    const data = await res.json();
+    if (data.error) { setStatus('Apps Script error: ' + data.error); return; }
+    jbApplyData(data);
+    setStatus('Shared data loaded &#10003;', true);
+  } catch(e) { setStatus('Network error loading shared data: ' + e.message); }
+}
+
+function jbApplyData(data) {
+  if (data.cacData) Object.assign(COST_PER_RESULT, data.cacData);
+  if (data.campBudgets) Object.assign(CAMP_BUDGETS, data.campBudgets);
+  if (data.adsetBudgets) {
+    adsets.forEach((a, i) => {
+      if (data.adsetBudgets[a.adsetId] !== undefined) adsets[i].dailyBudget = data.adsetBudgets[a.adsetId];
+    });
+  }
+  if (data.lastRefreshed) {
+    const el = document.getElementById('last-refresh-label');
+    if (el) el.textContent = 'Last refreshed: ' + data.lastRefreshed;
+  }
+  filterTable();
+}
+
+async function jbPush() {
+  const url = gsUrl();
+  if (!url) {
+    alert('No Google Sheet connected. Refresh the page to set up the connection.');
+    return;
+  }
+  const btn = document.getElementById('push-btn');
+  btn.innerHTML = 'Pushing&hellip;'; btn.disabled = true;
+
+  const adsetBudgets = {};
+  adsets.forEach(a => { if (a.dailyBudget !== null) adsetBudgets[a.adsetId] = a.dailyBudget; });
+  const lastRefreshed = (document.getElementById('last-refresh-label')?.textContent || '').replace('Last refreshed: ', '');
+
+  const payload = JSON.stringify({
+    lastRefreshed,
+    cacData: { ...COST_PER_RESULT },
+    campBudgets: { ...CAMP_BUDGETS },
+    adsetBudgets,
+    pushedAt: new Date().toISOString()
+  });
+
+  try {
+    // Apps Script web apps require no-cors for POST; use a GET with encoded payload instead
+    const encoded = encodeURIComponent(payload);
+    const res = await fetch(url + '?action=write&data=' + encoded);
+    const result = await res.json();
+    if (result.success) {
+      btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Pushed!';
+      btn.classList.add('synced');
+      setStatus('Pushed to Google Sheet &#10003;  All teammates will see updated data on next load.', true);
+      setTimeout(() => {
+        btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg> Push to team';
+        btn.classList.remove('synced'); btn.disabled = false;
+      }, 3000);
+    } else {
+      setStatus('Push failed: ' + (result.error || 'unknown error'));
+      btn.disabled = false;
+    }
+  } catch(e) { setStatus('Network error during push: ' + e.message); btn.disabled = false; }
+}
+
+// On startup: show config modal if not yet set up
+(function jbInit() {
+  try {
+    const skipped = localStorage.getItem(GS_SKIP_STORE);
+    const url = gsUrl();
+    if (!skipped && !url) {
+      setTimeout(() => document.getElementById('jb-backdrop').classList.add('open'), 800);
+    } else if (url) {
+      jbLoad();
+    } else {
+      setStatus('Running in local-only mode.');
+    }
+  } catch(e) {}
+})();
+
+buildConditionList();
+COND_MTD = buildCondMTD();
+filterTable();
+updateStats();
+loadRefreshLabel();
+</script>
+
+<!-- Google Sheets config modal -->
+<div class="jb-modal-backdrop" id="jb-backdrop">
+  <div class="jb-modal">
+    <h2>Connect to Google Sheets</h2>
+    <p>This dashboard syncs shared data through a Google Apps Script linked to your Sheet. One-time setup:</p>
+    <ol>
+      <li>Create a new <a href="https://sheets.new" target="_blank">Google Sheet</a> and rename the first tab to <code>BudgetData</code></li>
+      <li>Click <strong>Extensions &rarr; Apps Script</strong></li>
+      <li>Delete any existing code and paste the script from the instructions I gave you</li>
+      <li>Click <strong>Deploy &rarr; New deployment &rarr; Web app</strong></li>
+      <li>Set <em>Execute as</em>: <strong>Me</strong> &nbsp;|&nbsp; <em>Who has access</em>: <strong>Anyone</strong></li>
+      <li>Click Deploy, authorize, then copy the <strong>Web app URL</strong></li>
+    </ol>
+    <label class="jb-label">Paste your Apps Script Web App URL here</label>
+    <input class="jb-input" id="jb-key-input" placeholder="https://script.google.com/macros/s/AKfy.../exec">
+    <button class="jb-save" onclick="jbSaveConfig()">Save &amp; Connect</button>
+    <button class="jb-skip" onclick="jbSkip()">Skip &mdash; use local data only</button>
+  </div>
+</div>
+</body>
+</html>
